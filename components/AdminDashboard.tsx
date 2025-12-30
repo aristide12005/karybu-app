@@ -1,7 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import { supabase } from '../lib/supabaseClient';
 import { User, Property, UserRole } from '../types';
-import { Users, Building, ShieldAlert, BadgeCheck, Trash2, KeyRound, Search, LayoutDashboard, Activity, CheckCircle, XCircle, LogOut, Plus, MapPin } from 'lucide-react';
+import { Users, Building, ShieldAlert, BadgeCheck, Trash2, KeyRound, Search, LayoutDashboard, Activity, CheckCircle, XCircle, LogOut, Plus, MapPin, Shield, Home, TrendingUp, Key, ChevronRight, Menu, X } from 'lucide-react';
+import { useToast } from './ui/Toast';
+import { ConfirmationModal } from './ui/ConfirmationModal';
 import { motion } from 'framer-motion';
 
 interface AdminDashboardProps {
@@ -42,6 +44,11 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ user, onLogout }
     const [selectedUser, setSelectedUser] = useState<any | null>(null);
     const [selectedProperty, setSelectedProperty] = useState<Property | null>(null);
 
+    const [showMobileMenu, setShowMobileMenu] = useState(false);
+    const { showToast } = useToast();
+    const [confirmModal, setConfirmModal] = useState<{ isOpen: boolean; title: string; message: string; onConfirm: () => void; isDestructive?: boolean }>({ isOpen: false, title: '', message: '', onConfirm: () => { } });
+
+
     useEffect(() => {
         fetchData();
     }, []);
@@ -74,41 +81,51 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ user, onLogout }
 
         } catch (error) {
             console.error("Admin Fetch Error:", error);
+            showToast('Failed to load admin data', 'error');
         } finally {
             setLoading(false);
         }
     };
 
+    const confirmAction = (title: string, message: string, action: () => void, isDestructive = false) => {
+        setConfirmModal({ isOpen: true, title, message, onConfirm: action, isDestructive });
+    };
+
     const handleDeleteUser = async (userId: string) => {
-        if (!confirm('Are you sure you want to delete this user? This action is irreversible.')) return;
-        // Logic to delete from Supabase Auth & Profiles (Requires Backend/Edge Function usually)
-        // Client-side 'deleteUser' is often restricted.
-        alert("Simulating User Deletion: " + userId);
-        setUsers(users.filter(u => u.id !== userId));
+        confirmAction('Delete User', 'Are you sure you want to delete this user? This cannot be undone.', async () => {
+            // Logic to delete from Supabase Auth & Profiles (Requires Backend/Edge Function usually)
+            // Client-side 'deleteUser' is often restricted.
+            // For this demo, we simulate deletion and show a toast.
+            // In a real app, you'd call an Edge Function or a secure backend endpoint.
+            showToast("Simulating User Deletion: " + userId, 'info');
+            setUsers(users.filter(u => u.id !== userId));
+            showToast('User deletion simulated successfully', 'success');
+        }, true);
     };
 
     const handleDeleteProperty = async (propertyId: string) => {
-        if (!confirm('Are you sure you want to delete this property?')) return;
+        confirmAction('Delete Property', 'Are you sure? This will remove the listing permanently.', async () => {
+            const { error } = await supabase.from('properties').delete().eq('id', propertyId);
 
-        const { error } = await supabase.from('properties').delete().eq('id', propertyId);
-
-        if (error) {
-            alert('Error deleting property: ' + error.message);
-        } else {
-            setProperties(properties.filter(p => p.id !== propertyId));
-        }
+            if (error) {
+                showToast('Error deleting property: ' + error.message, 'error');
+            } else {
+                setProperties(properties.filter(p => p.id !== propertyId));
+                showToast('Property deleted successfully', 'success');
+            }
+        }, true);
     };
 
     const handleResetPassword = async (email: string) => {
         if (!email) {
-            alert("This user profile does not have an email saved visible here. Please use Supabase dashboard or update profile.");
+            showToast("This user profile does not have an email saved visible here. Please use Supabase dashboard or update profile.", 'warning');
             return;
         }
         const { error } = await supabase.auth.resetPasswordForEmail(email, {
             redirectTo: window.location.origin + '/reset-password',
         });
-        if (error) alert('Error: ' + error.message);
-        else alert(`Password reset email sent to ${email}`);
+        if (error) showToast('Error sending password reset email: ' + error.message, 'error');
+        else showToast(`Password reset email sent to ${email} `, 'success');
     };
 
     const handleCreateUser = async (e: React.FormEvent) => {
@@ -129,7 +146,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ user, onLogout }
 
             if (error) throw error;
 
-            alert("User created successfully! They can now log in.");
+            showToast("User created successfully! They can now log in.", 'success');
             setIsAddUserOpen(false);
             setNewUserEmail('');
             setNewUserPassword('');
@@ -139,8 +156,14 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ user, onLogout }
             fetchData();
 
         } catch (err: any) {
-            alert('Error creating user: ' + err.message);
+            showToast('Error creating user: ' + err.message, 'error');
         }
+    };
+
+    const handleLogOut = async () => {
+        await supabase.auth.signOut();
+        showToast('Logged out successfully', 'success');
+        onLogout(); // Call the original onLogout prop
     };
 
     const filteredUsers = users.filter(u =>
@@ -171,28 +194,28 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ user, onLogout }
                 <nav className="flex-1 p-4 space-y-2">
                     <button
                         onClick={() => setCurrentTab('overview')}
-                        className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl transition-all ${currentTab === 'overview' ? 'bg-primary-600 text-white shadow-lg shadow-primary-900/20' : 'text-slate-400 hover:bg-slate-800 hover:text-white'}`}
+                        className={`w - full flex items - center gap - 3 px - 4 py - 3 rounded - xl transition - all ${currentTab === 'overview' ? 'bg-primary-600 text-white shadow-lg shadow-primary-900/20' : 'text-slate-400 hover:bg-slate-800 hover:text-white'} `}
                     >
                         <LayoutDashboard className="w-5 h-5" />
                         Overview
                     </button>
                     <button
                         onClick={() => setCurrentTab('users')}
-                        className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl transition-all ${currentTab === 'users' ? 'bg-primary-600 text-white shadow-lg shadow-primary-900/20' : 'text-slate-400 hover:bg-slate-800 hover:text-white'}`}
+                        className={`w - full flex items - center gap - 3 px - 4 py - 3 rounded - xl transition - all ${currentTab === 'users' ? 'bg-primary-600 text-white shadow-lg shadow-primary-900/20' : 'text-slate-400 hover:bg-slate-800 hover:text-white'} `}
                     >
                         <Users className="w-5 h-5" />
                         User Management
                     </button>
                     <button
                         onClick={() => setCurrentTab('properties')}
-                        className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl transition-all ${currentTab === 'properties' ? 'bg-primary-600 text-white shadow-lg shadow-primary-900/20' : 'text-slate-400 hover:bg-slate-800 hover:text-white'}`}
+                        className={`w - full flex items - center gap - 3 px - 4 py - 3 rounded - xl transition - all ${currentTab === 'properties' ? 'bg-primary-600 text-white shadow-lg shadow-primary-900/20' : 'text-slate-400 hover:bg-slate-800 hover:text-white'} `}
                     >
                         <Building className="w-5 h-5" />
                         All Properties
                     </button>
                     <button
                         onClick={() => setCurrentTab('happy-clients')}
-                        className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl transition-all ${currentTab === 'happy-clients' ? 'bg-primary-600 text-white shadow-lg shadow-primary-900/20' : 'text-slate-400 hover:bg-slate-800 hover:text-white'}`}
+                        className={`w - full flex items - center gap - 3 px - 4 py - 3 rounded - xl transition - all ${currentTab === 'happy-clients' ? 'bg-primary-600 text-white shadow-lg shadow-primary-900/20' : 'text-slate-400 hover:bg-slate-800 hover:text-white'} `}
                     >
                         <CheckCircle className="w-5 h-5" />
                         Happy Clients
@@ -201,13 +224,23 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ user, onLogout }
 
                 <div className="p-4 border-t border-slate-800">
                     <button
-                        onClick={onLogout}
-                        className="w-full flex items-center gap-3 px-4 py-3 rounded-xl text-red-400 hover:bg-red-500/10 transition-colors"
+                        onClick={handleLogOut}
+                        className="flex items-center gap-3 px-4 py-3 text-red-400 hover:bg-white/5 hover:text-red-300 w-full transition-colors mt-auto border-t border-white/10 rounded-lg focus:ring-2 focus:ring-red-500 outline-none"
+                        aria-label="Logout"
                     >
                         <LogOut className="w-5 h-5" />
-                        Sign Out
+                        <span className="font-medium">Sign Out</span>
                     </button>
                 </div>
+
+                <ConfirmationModal
+                    isOpen={confirmModal.isOpen}
+                    onClose={() => setConfirmModal({ ...confirmModal, isOpen: false })}
+                    onConfirm={confirmModal.onConfirm}
+                    title={confirmModal.title}
+                    message={confirmModal.message}
+                    isDestructive={confirmModal.isDestructive}
+                />
             </aside>
 
             {/* Main Content */}
@@ -301,7 +334,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ user, onLogout }
                                             </div>
                                         </td>
                                         <td className="px-6 py-4">
-                                            <span className={`px-3 py-1 rounded-full text-xs font-bold ${user.role === 'LANDLORD' ? 'bg-purple-100 text-purple-700' : 'bg-blue-100 text-blue-700'}`}>
+                                            <span className={`px - 3 py - 1 rounded - full text - xs font - bold ${user.role === 'LANDLORD' ? 'bg-purple-100 text-purple-700' :
+                                                    user.role === 'STUDENT' ? 'bg-orange-100 text-orange-700' :
+                                                        'bg-blue-100 text-blue-700'
+                                                } `}>
                                                 {user.role}
                                             </span>
                                         </td>
@@ -419,7 +455,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ user, onLogout }
                                     form.reset();
                                     fetchData();
                                 }
-                            }} className="space-y-4 max-w-2xl">
+                            }} className="space-y-4 max-w-2xl" >
                                 <div>
                                     <label className="block text-sm font-bold text-gray-700 mb-1">Headline</label>
                                     <input name="title" required placeholder="e.g. The Smith Family found their dream home!" className="w-full px-4 py-2 border rounded-xl outline-none focus:ring-2 focus:ring-primary-500" />
@@ -457,8 +493,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ user, onLogout }
                                     <textarea name="content" rows={4} placeholder="Write something nice..." className="w-full px-4 py-2 border rounded-xl outline-none focus:ring-2 focus:ring-primary-500"></textarea>
                                 </div>
                                 <button type="submit" className="px-6 py-3 bg-primary-600 text-white font-bold rounded-xl shadow-lg hover:bg-primary-700 transition-colors">Publish Story</button>
-                            </form>
-                        </div>
+                            </form >
+                        </div >
 
                         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                             {happyClients.map(client => (
@@ -500,209 +536,215 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ user, onLogout }
                                 </div>
                             ))}
                         </div>
-                    </div>
+                    </div >
                 )}
-            </main>
+            </main >
             {/* USER DETAILS MODAL */}
-            {selectedUser && (
-                <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
-                    <motion.div
-                        initial={{ opacity: 0, scale: 0.95 }}
-                        animate={{ opacity: 1, scale: 1 }}
-                        className="bg-white w-full max-w-2xl rounded-3xl overflow-hidden shadow-2xl max-h-[90vh] flex flex-col"
-                    >
-                        <div className="p-8 pb-4">
-                            <div className="flex justify-between items-start mb-6">
-                                <div className="flex items-center gap-4">
-                                    <div className="w-20 h-20 rounded-full bg-primary-100 text-primary-600 flex items-center justify-center text-3xl font-bold">
-                                        {selectedUser.name?.[0] || selectedUser.email?.[0] || '?'}
-                                    </div>
-                                    <div>
-                                        <h2 className="text-2xl font-bold text-gray-900">{selectedUser.name || 'No Name'}</h2>
-                                        <p className="text-gray-500">{selectedUser.email}</p>
-                                        <div className="flex gap-2 mt-2">
-                                            <span className={`px-2 py-0.5 rounded-full text-xs font-bold ${selectedUser.role === 'LANDLORD' ? 'bg-purple-100 text-purple-700' : 'bg-blue-100 text-blue-700'}`}>
-                                                {selectedUser.role}
-                                            </span>
-                                            <span className="px-2 py-0.5 rounded-full bg-gray-100 text-gray-600 text-xs font-bold">
-                                                ID: {selectedUser.id.slice(0, 8)}...
-                                            </span>
+            {
+                selectedUser && (
+                    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
+                        <motion.div
+                            initial={{ opacity: 0, scale: 0.95 }}
+                            animate={{ opacity: 1, scale: 1 }}
+                            className="bg-white w-full max-w-2xl rounded-3xl overflow-hidden shadow-2xl max-h-[90vh] flex flex-col"
+                        >
+                            <div className="p-8 pb-4">
+                                <div className="flex justify-between items-start mb-6">
+                                    <div className="flex items-center gap-4">
+                                        <div className="w-20 h-20 rounded-full bg-primary-100 text-primary-600 flex items-center justify-center text-3xl font-bold">
+                                            {selectedUser.name?.[0] || selectedUser.email?.[0] || '?'}
                                         </div>
-                                    </div>
-                                </div>
-                                <button onClick={() => setSelectedUser(null)} className="p-2 hover:bg-gray-100 rounded-full"><XCircle className="w-6 h-6 text-gray-400" /></button>
-                            </div>
-
-                            <h3 className="font-bold text-gray-900 border-b border-gray-100 pb-2 mb-4">Owned Properties</h3>
-                            <div className="grid grid-cols-2 gap-4 max-h-[250px] overflow-y-auto">
-                                {properties.filter(p => p.ownerId === selectedUser.id).map(p => (
-                                    <div key={p.id} className="flex gap-3 p-3 rounded-xl border border-gray-100 hover:border-primary-100 transition-colors">
-                                        <img src={p.images[0]} className="w-16 h-16 rounded-lg object-cover bg-gray-100" />
                                         <div>
-                                            <h4 className="font-bold text-sm text-gray-900 line-clamp-1">{p.title}</h4>
-                                            <p className="text-xs text-gray-500">{p.city}</p>
-                                            <p className="text-xs font-bold text-primary-600 mt-1">${p.price}/mo</p>
+                                            <h2 className="text-2xl font-bold text-gray-900">{selectedUser.name || 'No Name'}</h2>
+                                            <p className="text-gray-500">{selectedUser.email}</p>
+                                            <div className="flex gap-2 mt-2">
+                                                <span className={`px-2 py-0.5 rounded-full text-xs font-bold ${selectedUser.role === 'LANDLORD' ? 'bg-purple-100 text-purple-700' : 'bg-blue-100 text-blue-700'}`}>
+                                                    {selectedUser.role}
+                                                </span>
+                                                <span className="px-2 py-0.5 rounded-full bg-gray-100 text-gray-600 text-xs font-bold">
+                                                    ID: {selectedUser.id.slice(0, 8)}...
+                                                </span>
+                                            </div>
                                         </div>
                                     </div>
-                                ))}
-                                {properties.filter(p => p.ownerId === selectedUser.id).length === 0 && (
-                                    <p className="col-span-2 text-center text-gray-400 py-8 italic">No properties listed.</p>
-                                )}
+                                    <button onClick={() => setSelectedUser(null)} className="p-2 hover:bg-gray-100 rounded-full"><XCircle className="w-6 h-6 text-gray-400" /></button>
+                                </div>
+
+                                <h3 className="font-bold text-gray-900 border-b border-gray-100 pb-2 mb-4">Owned Properties</h3>
+                                <div className="grid grid-cols-2 gap-4 max-h-[250px] overflow-y-auto">
+                                    {properties.filter(p => p.ownerId === selectedUser.id).map(p => (
+                                        <div key={p.id} className="flex gap-3 p-3 rounded-xl border border-gray-100 hover:border-primary-100 transition-colors">
+                                            <img src={p.images[0]} className="w-16 h-16 rounded-lg object-cover bg-gray-100" />
+                                            <div>
+                                                <h4 className="font-bold text-sm text-gray-900 line-clamp-1">{p.title}</h4>
+                                                <p className="text-xs text-gray-500">{p.city}</p>
+                                                <p className="text-xs font-bold text-primary-600 mt-1">${p.price}/mo</p>
+                                            </div>
+                                        </div>
+                                    ))}
+                                    {properties.filter(p => p.ownerId === selectedUser.id).length === 0 && (
+                                        <p className="col-span-2 text-center text-gray-400 py-8 italic">No properties listed.</p>
+                                    )}
+                                </div>
                             </div>
-                        </div>
-                        <div className="bg-gray-50 px-8 py-4 flex justify-end gap-3 mt-auto">
-                            <button
-                                onClick={() => handleResetPassword(selectedUser.email)}
-                                className="flex items-center gap-2 px-4 py-2 bg-white border border-gray-200 text-gray-700 font-bold rounded-xl hover:bg-gray-50"
-                            >
-                                <KeyRound className="w-4 h-4" /> Reset Pwd
-                            </button>
-                            <button
-                                onClick={() => { if (confirm('Delete User?')) { handleDeleteUser(selectedUser.id); setSelectedUser(null); } }}
-                                className="flex items-center gap-2 px-4 py-2 bg-red-50 text-red-600 font-bold rounded-xl hover:bg-red-100"
-                            >
-                                <Trash2 className="w-4 h-4" /> Delete User
-                            </button>
-                        </div>
-                    </motion.div>
-                </div>
-            )}
+                            <div className="bg-gray-50 px-8 py-4 flex justify-end gap-3 mt-auto">
+                                <button
+                                    onClick={() => handleResetPassword(selectedUser.email)}
+                                    className="flex items-center gap-2 px-4 py-2 bg-white border border-gray-200 text-gray-700 font-bold rounded-xl hover:bg-gray-50"
+                                >
+                                    <KeyRound className="w-4 h-4" /> Reset Pwd
+                                </button>
+                                <button
+                                    onClick={() => { if (confirm('Delete User?')) { handleDeleteUser(selectedUser.id); setSelectedUser(null); } }}
+                                    className="flex items-center gap-2 px-4 py-2 bg-red-50 text-red-600 font-bold rounded-xl hover:bg-red-100"
+                                >
+                                    <Trash2 className="w-4 h-4" /> Delete User
+                                </button>
+                            </div>
+                        </motion.div>
+                    </div>
+                )
+            }
 
             {/* PROPERTY DETAILS MODAL */}
-            {selectedProperty && (
-                <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
-                    <motion.div
-                        initial={{ opacity: 0, scale: 0.95 }}
-                        animate={{ opacity: 1, scale: 1 }}
-                        className="bg-white w-full max-w-3xl rounded-3xl overflow-hidden shadow-2xl flex flex-col max-h-[90vh]"
-                    >
-                        <div className="relative h-64 bg-gray-100 flex-shrink-0">
-                            <img src={selectedProperty.images?.[0]} className="w-full h-full object-cover" />
-                            <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent" />
-                            <button onClick={() => setSelectedProperty(null)} className="absolute top-4 right-4 p-2 bg-black/20 hover:bg-black/40 text-white rounded-full backdrop-blur-md transition-colors"><XCircle className="w-6 h-6" /></button>
-                            <div className="absolute bottom-6 left-6 text-white">
-                                <h2 className="text-3xl font-bold">{selectedProperty.title}</h2>
-                                <p className="opacity-90 flex items-center gap-2"><MapPin className="w-4 h-4" /> {selectedProperty.address}, {selectedProperty.city}</p>
-                            </div>
-                        </div>
-
-                        <div className="p-8 overflow-y-auto">
-                            <div className="flex justify-between items-center mb-6">
-                                <div>
-                                    <p className="text-2xl font-bold text-primary-600">${selectedProperty.price?.toLocaleString()}/mo</p>
-                                    <p className="text-gray-500 text-sm">{selectedProperty.type} • {selectedProperty.bedrooms} Bed • {selectedProperty.bathrooms} Bath</p>
-                                </div>
-                                <div className="text-right">
-                                    <p className="text-sm text-gray-500">Property Owner</p>
-                                    <p className="font-bold text-gray-900">{users.find(u => u.id === selectedProperty.ownerId)?.name || 'Unknown'}</p>
-                                </div>
-                            </div>
-
-                            <div className="grid grid-cols-3 gap-4 mb-8">
-                                {selectedProperty.images?.slice(1, 4).map((img, i) => (
-                                    <img key={i} src={img} className="h-24 w-full object-cover rounded-xl bg-gray-100" />
-                                ))}
-                            </div>
-
-                            <h3 className="font-bold text-gray-900 mb-2">Description</h3>
-                            <p className="text-gray-600 leading-relaxed mb-6 whitespace-pre-line">{selectedProperty.description}</p>
-
-                            <h3 className="font-bold text-gray-900 mb-2">Amenities</h3>
-                            <div className="flex flex-wrap gap-2">
-                                {selectedProperty.amenities?.map(a => (
-                                    <span key={a} className="px-3 py-1 bg-gray-100 text-gray-600 rounded-lg text-sm font-medium">{a}</span>
-                                ))}
-                            </div>
-                        </div>
-
-                        <div className="bg-gray-50 px-8 py-4 flex justify-between items-center border-t border-gray-100 mt-auto flex-shrink-0">
-                            <span className="text-xs text-gray-400 font-mono">ID: {selectedProperty.id}</span>
-                            <button
-                                onClick={() => { if (confirm('Delete Property?')) { handleDeleteProperty(selectedProperty.id); setSelectedProperty(null); } }}
-                                className="flex items-center gap-2 px-6 py-3 bg-red-600 text-white font-bold rounded-xl hover:bg-red-700 shadow-lg shadow-red-600/20"
-                            >
-                                <Trash2 className="w-4 h-4" /> Delete Property
-                            </button>
-                        </div>
-                    </motion.div>
-                </div>
-            )}
-
-            {/* Add User Modal */}
-            {isAddUserOpen && (
-                <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-                    <motion.div
-                        initial={{ opacity: 0, scale: 0.95 }}
-                        animate={{ opacity: 1, scale: 1 }}
-                        className="bg-white rounded-3xl p-8 w-full max-w-md shadow-2xl relative"
-                    >
-                        <button
-                            onClick={() => setIsAddUserOpen(false)}
-                            className="absolute top-4 right-4 p-2 text-gray-400 hover:text-gray-600 rounded-full hover:bg-gray-100"
+            {
+                selectedProperty && (
+                    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
+                        <motion.div
+                            initial={{ opacity: 0, scale: 0.95 }}
+                            animate={{ opacity: 1, scale: 1 }}
+                            className="bg-white w-full max-w-3xl rounded-3xl overflow-hidden shadow-2xl flex flex-col max-h-[90vh]"
                         >
-                            <LogOut className="w-5 h-5 rotate-180" /> {/* Hack for Close icon since X missing in import sometimes */}
-                        </button>
+                            <div className="relative h-64 bg-gray-100 flex-shrink-0">
+                                <img src={selectedProperty.images?.[0]} className="w-full h-full object-cover" />
+                                <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent" />
+                                <button onClick={() => setSelectedProperty(null)} className="absolute top-4 right-4 p-2 bg-black/20 hover:bg-black/40 text-white rounded-full backdrop-blur-md transition-colors"><XCircle className="w-6 h-6" /></button>
+                                <div className="absolute bottom-6 left-6 text-white">
+                                    <h2 className="text-3xl font-bold">{selectedProperty.title}</h2>
+                                    <p className="opacity-90 flex items-center gap-2"><MapPin className="w-4 h-4" /> {selectedProperty.address}, {selectedProperty.city}</p>
+                                </div>
+                            </div>
 
-                        <h2 className="text-2xl font-bold mb-6">Add New User</h2>
+                            <div className="p-8 overflow-y-auto">
+                                <div className="flex justify-between items-center mb-6">
+                                    <div>
+                                        <p className="text-2xl font-bold text-primary-600">${selectedProperty.price?.toLocaleString()}/mo</p>
+                                        <p className="text-gray-500 text-sm">{selectedProperty.type} • {selectedProperty.bedrooms} Bed • {selectedProperty.bathrooms} Bath</p>
+                                    </div>
+                                    <div className="text-right">
+                                        <p className="text-sm text-gray-500">Property Owner</p>
+                                        <p className="font-bold text-gray-900">{users.find(u => u.id === selectedProperty.ownerId)?.name || 'Unknown'}</p>
+                                    </div>
+                                </div>
 
-                        <form onSubmit={handleCreateUser} className="space-y-4">
-                            <div>
-                                <label className="block text-sm font-bold text-gray-700 mb-1">Full Name</label>
-                                <input
-                                    type="text"
-                                    required
-                                    className="w-full px-4 py-3 rounded-xl border border-gray-200 focus:ring-2 focus:ring-primary-500 outline-none"
-                                    value={newUserName}
-                                    onChange={e => setNewUserName(e.target.value)}
-                                />
-                            </div>
-                            <div>
-                                <label className="block text-sm font-bold text-gray-700 mb-1">Email Address</label>
-                                <input
-                                    type="email"
-                                    required
-                                    className="w-full px-4 py-3 rounded-xl border border-gray-200 focus:ring-2 focus:ring-primary-500 outline-none"
-                                    value={newUserEmail}
-                                    onChange={e => setNewUserEmail(e.target.value)}
-                                />
-                            </div>
-                            <div>
-                                <label className="block text-sm font-bold text-gray-700 mb-1">Password</label>
-                                <input
-                                    type="password"
-                                    required
-                                    className="w-full px-4 py-3 rounded-xl border border-gray-200 focus:ring-2 focus:ring-primary-500 outline-none"
-                                    value={newUserPassword}
-                                    onChange={e => setNewUserPassword(e.target.value)}
-                                />
-                            </div>
-                            <div>
-                                <label className="block text-sm font-bold text-gray-700 mb-1">Role</label>
-                                <div className="flex gap-2">
-                                    {(['TENANT', 'LANDLORD', 'ADMIN'] as UserRole[]).map(r => (
-                                        <button
-                                            key={r}
-                                            type="button"
-                                            onClick={() => setNewUserRole(r)}
-                                            className={`flex-1 py-2 rounded-lg text-sm font-bold border transition-all ${newUserRole === r ? 'bg-primary-600 text-white border-primary-600' : 'bg-white text-gray-500 border-gray-200 hover:border-gray-300'}`}
-                                        >
-                                            {r}
-                                        </button>
+                                <div className="grid grid-cols-3 gap-4 mb-8">
+                                    {selectedProperty.images?.slice(1, 4).map((img, i) => (
+                                        <img key={i} src={img} className="h-24 w-full object-cover rounded-xl bg-gray-100" />
+                                    ))}
+                                </div>
+
+                                <h3 className="font-bold text-gray-900 mb-2">Description</h3>
+                                <p className="text-gray-600 leading-relaxed mb-6 whitespace-pre-line">{selectedProperty.description}</p>
+
+                                <h3 className="font-bold text-gray-900 mb-2">Amenities</h3>
+                                <div className="flex flex-wrap gap-2">
+                                    {selectedProperty.amenities?.map(a => (
+                                        <span key={a} className="px-3 py-1 bg-gray-100 text-gray-600 rounded-lg text-sm font-medium">{a}</span>
                                     ))}
                                 </div>
                             </div>
 
+                            <div className="bg-gray-50 px-8 py-4 flex justify-between items-center border-t border-gray-100 mt-auto flex-shrink-0">
+                                <span className="text-xs text-gray-400 font-mono">ID: {selectedProperty.id}</span>
+                                <button
+                                    onClick={() => { if (confirm('Delete Property?')) { handleDeleteProperty(selectedProperty.id); setSelectedProperty(null); } }}
+                                    className="flex items-center gap-2 px-6 py-3 bg-red-600 text-white font-bold rounded-xl hover:bg-red-700 shadow-lg shadow-red-600/20"
+                                >
+                                    <Trash2 className="w-4 h-4" /> Delete Property
+                                </button>
+                            </div>
+                        </motion.div>
+                    </div>
+                )
+            }
+
+            {/* Add User Modal */}
+            {
+                isAddUserOpen && (
+                    <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+                        <motion.div
+                            initial={{ opacity: 0, scale: 0.95 }}
+                            animate={{ opacity: 1, scale: 1 }}
+                            className="bg-white rounded-3xl p-8 w-full max-w-md shadow-2xl relative"
+                        >
                             <button
-                                type="submit"
-                                className="w-full bg-primary-600 hover:bg-primary-700 text-white font-bold py-3.5 rounded-xl shadow-lg shadow-primary-600/30 transition-all mt-4"
+                                onClick={() => setIsAddUserOpen(false)}
+                                className="absolute top-4 right-4 p-2 text-gray-400 hover:text-gray-600 rounded-full hover:bg-gray-100"
                             >
-                                Create Account
+                                <LogOut className="w-5 h-5 rotate-180" /> {/* Hack for Close icon since X missing in import sometimes */}
                             </button>
-                        </form>
-                    </motion.div>
-                </div>
-            )}
-        </div>
+
+                            <h2 className="text-2xl font-bold mb-6">Add New User</h2>
+
+                            <form onSubmit={handleCreateUser} className="space-y-4">
+                                <div>
+                                    <label className="block text-sm font-bold text-gray-700 mb-1">Full Name</label>
+                                    <input
+                                        type="text"
+                                        required
+                                        className="w-full px-4 py-3 rounded-xl border border-gray-200 focus:ring-2 focus:ring-primary-500 outline-none"
+                                        value={newUserName}
+                                        onChange={e => setNewUserName(e.target.value)}
+                                    />
+                                </div>
+                                <div>
+                                    <label className="block text-sm font-bold text-gray-700 mb-1">Email Address</label>
+                                    <input
+                                        type="email"
+                                        required
+                                        className="w-full px-4 py-3 rounded-xl border border-gray-200 focus:ring-2 focus:ring-primary-500 outline-none"
+                                        value={newUserEmail}
+                                        onChange={e => setNewUserEmail(e.target.value)}
+                                    />
+                                </div>
+                                <div>
+                                    <label className="block text-sm font-bold text-gray-700 mb-1">Password</label>
+                                    <input
+                                        type="password"
+                                        required
+                                        className="w-full px-4 py-3 rounded-xl border border-gray-200 focus:ring-2 focus:ring-primary-500 outline-none"
+                                        value={newUserPassword}
+                                        onChange={e => setNewUserPassword(e.target.value)}
+                                    />
+                                </div>
+                                <div>
+                                    <label className="block text-sm font-bold text-gray-700 mb-1">Role</label>
+                                    <div className="flex gap-2">
+                                        {(['TENANT', 'LANDLORD', 'STUDENT', 'ADMIN'] as UserRole[]).map(r => (
+                                            <button
+                                                key={r}
+                                                type="button"
+                                                onClick={() => setNewUserRole(r)}
+                                                className={`flex-1 py-2 rounded-lg text-sm font-bold border transition-all ${newUserRole === r ? 'bg-primary-600 text-white border-primary-600' : 'bg-white text-gray-500 border-gray-200 hover:border-gray-300'}`}
+                                            >
+                                                {r}
+                                            </button>
+                                        ))}
+                                    </div>
+                                </div>
+
+                                <button
+                                    type="submit"
+                                    className="w-full bg-primary-600 hover:bg-primary-700 text-white font-bold py-3.5 rounded-xl shadow-lg shadow-primary-600/30 transition-all mt-4"
+                                >
+                                    Create Account
+                                </button>
+                            </form>
+                        </motion.div>
+                    </div>
+                )
+            }
+        </div >
     );
 };
 

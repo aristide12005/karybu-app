@@ -16,19 +16,24 @@ export interface Property {
   ownerId: string;
   ownerName: string;
   ownerImage: string;
+  ownerPhone?: string;
   isVerified: boolean;
-  programsAccepted: string[]; // e.g., "Section 8", "Rental Assistance"
   availabilityDate: string;
   accessibilityFeatures: string[];
   badge?: string;
   imageCaptions?: Record<string, string>;
-  // New Rich Media Fields
+  // Rich Media
   videoUrl?: string;
   virtualTourUrl?: string;
   floorPlanUrl?: string;
-  // Neighborhood Data
-  safetyRating?: number; // 1-5
-  schoolDistrictRating?: number; // 1-5
+  // Senegal Specific Data
+  depositMonths: number; // Caution
+  advanceMonths: number; // Avance
+  agencyFeePercentage?: number; // Frais d'agence
+  neighborhood?: string; // Quartier
+  isFurnished: boolean;
+  hasGenerator: boolean;
+  waterMeterType?: 'Woyofal' | 'SDE Postpaid' | 'Included';
 }
 
 export interface FilterState {
@@ -49,11 +54,13 @@ export enum ViewState {
   AUTH = 'AUTH',
   HAPPY_CLIENTS = 'HAPPY_CLIENTS',
   ADMIN_DASHBOARD = 'ADMIN_DASHBOARD',
+  SAVED = 'SAVED',
+  STUDENT_DASHBOARD = 'STUDENT_DASHBOARD',
 }
 
 export type RequestStatus = 'PENDING' | 'ACCEPTED' | 'REJECTED' | 'COMPLETED';
 
-export type UserRole = 'TENANT' | 'LANDLORD' | 'ADMIN';
+export type UserRole = 'TENANT' | 'LANDLORD' | 'ADMIN' | 'STUDENT';
 
 export interface User {
   id: string;
@@ -64,7 +71,6 @@ export interface User {
   phone?: string;
   location?: string;
   gender?: 'male' | 'female';
-  hasPaidAccess?: boolean; // Track if tenant has paid the platform fee
 }
 
 export interface VisitRequest {

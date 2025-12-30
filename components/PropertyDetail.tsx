@@ -1,7 +1,13 @@
 import React, { useState } from 'react';
 import { Property, RequestStatus, User } from '../types';
 import { ApplicationModal } from './ApplicationModal';
-import { ArrowLeft, Check, Calendar, MapPin, Share2, Heart, User as UserIcon, ShieldCheck, Home, Accessibility, BadgeCheck, Video, Box, Image as ImageIcon, Camera, Clock, XCircle, CheckCircle, Edit, Star, Sun, Wind, ChevronRight, MessageCircle, Sparkles } from 'lucide-react';
+import {
+    ArrowLeft, Share2, Heart, MapPin, CheckCircle, Star,
+    Calendar, ShieldCheck, Sun, ChevronRight, Edit, Clock,
+    XCircle, Info, BadgeCheck, Phone, MessageCircle, Home,
+    Wind, Maximize, Lock, FileText, Sparkles, AlertCircle
+} from 'lucide-react';
+import { useToast } from './ui/Toast';
 import { CurrencyCode, formatPrice } from '../services/currencyService';
 
 interface PropertyDetailProps {
@@ -17,8 +23,6 @@ interface PropertyDetailProps {
     onContactLandlord?: (id: string, name: string) => void;
 }
 
-type MediaMode = 'photos' | 'video' | '3d' | 'floorplan';
-
 export const PropertyDetail: React.FC<PropertyDetailProps> = ({
     property,
     onBack,
@@ -31,10 +35,11 @@ export const PropertyDetail: React.FC<PropertyDetailProps> = ({
     onEdit,
     onContactLandlord
 }) => {
-    const [activeImage, setActiveImage] = useState(property.images[0]);
-    const [mediaMode, setMediaMode] = useState<MediaMode>('photos');
+    const [activeImage, setActiveImage] = useState(0);
     const [isApplicationModalOpen, setIsApplicationModalOpen] = useState(false);
+    const { showToast } = useToast();
 
+    // Favorites Logic
     const [isFavorite, setIsFavorite] = useState(() => {
         const saved = localStorage.getItem('favorites');
         return saved ? JSON.parse(saved).includes(property.id) : false;
@@ -56,9 +61,8 @@ export const PropertyDetail: React.FC<PropertyDetailProps> = ({
                 console.log('Error sharing:', err);
             }
         } else {
-            // Fallback
             navigator.clipboard.writeText(window.location.href);
-            alert("Link copied to clipboard!");
+            showToast('Link copied to clipboard!', 'success');
         }
     };
 
@@ -67,15 +71,13 @@ export const PropertyDetail: React.FC<PropertyDetailProps> = ({
         let newFavorites;
         if (isFavorite) {
             newFavorites = saved.filter((id: string) => id !== property.id);
+            showToast('Removed from favorites', 'info');
         } else {
             newFavorites = [...saved, property.id];
+            showToast('Added to favorites', 'success');
         }
         localStorage.setItem('favorites', JSON.stringify(newFavorites));
         setIsFavorite(!isFavorite);
-    };
-
-    const handleAskAI = () => {
-        alert("NextPad AI Assistant is coming soon! Check back later.");
     };
 
     const handleRequestClick = () => {
@@ -98,64 +100,73 @@ export const PropertyDetail: React.FC<PropertyDetailProps> = ({
 
             if (error) throw error;
 
-            onRequestVisit(property); // Updates local state for UI feedback
+            onRequestVisit(property);
             setIsApplicationModalOpen(false);
+            showToast("Visit request sent successfully!", 'success');
         } catch (err) {
             console.error("Error sending request:", err);
-            alert("Failed to send request.");
+            showToast("Failed to send request.", 'error');
         }
     };
+
+    // Calculate Financials
+    const depositAmount = property.price * (property.depositMonths || 0);
+    const advanceAmount = property.price * (property.advanceMonths || 0);
+    const agencyFeeAmount = property.price * ((property.agencyFeePercentage || 0) / 100);
+    const totalMoveIn = property.price + depositAmount + advanceAmount + agencyFeeAmount;
+
+    // --- RENDER HELPERS ---
 
     const renderActionButton = () => {
         if (isOwner) {
             return (
                 <button
                     onClick={() => onEdit && onEdit(property)}
-                    className="w-full bg-gray-900 text-white font-bold py-4 px-6 rounded-xl flex items-center justify-center gap-2 hover:bg-gray-800 transition-colors shadow-lg shadow-gray-200"
+                    className="w-full bg-gray-900 text-white font-bold py-4 px-6 rounded-xl flex items-center justify-center gap-2 hover:bg-gray-800 transition-all shadow-lg shadow-gray-200 active:scale-[0.98]"
                 >
-                    <Edit className="w-4 h-4" /> Manage Listing
+                    <Edit className="w-5 h-5" /> Manage Listing
                 </button>
             );
         }
         if (isLandlord) {
             return (
-                <div className="bg-gray-100 text-gray-500 font-medium py-4 px-6 rounded-xl text-center text-sm border border-gray-200">
+                <div className="bg-gray-50 text-gray-500 font-medium py-4 px-6 rounded-xl text-center text-sm border border-gray-100 italic">
                     Switch to a Tenant account to request visits.
                 </div>
             );
         }
         if (requestStatus === 'PENDING') {
             return (
-                <button disabled className="w-full bg-yellow-50 text-yellow-700 border border-yellow-200 font-bold py-4 px-6 rounded-xl cursor-not-allowed flex items-center justify-center gap-2">
+                <button disabled className="w-full bg-yellow-50 text-yellow-700 border border-yellow-100 font-bold py-4 px-6 rounded-xl cursor-not-allowed flex items-center justify-center gap-2">
                     <Clock className="w-5 h-5" /> Request Pending
                 </button>
             );
         }
         if (requestStatus === 'ACCEPTED') {
             return (
-                <button disabled className="w-full bg-green-50 text-green-700 border border-green-200 font-bold py-4 px-6 rounded-xl cursor-not-allowed flex items-center justify-center gap-2">
+                <button disabled className="w-full bg-emerald-50 text-emerald-700 border border-emerald-100 font-bold py-4 px-6 rounded-xl cursor-not-allowed flex items-center justify-center gap-2">
                     <CheckCircle className="w-5 h-5" /> Visit Scheduled
                 </button>
             );
         }
         if (requestStatus === 'REJECTED') {
             return (
-                <button disabled className="w-full bg-red-50 text-red-600 border border-red-200 font-bold py-4 px-6 rounded-xl cursor-not-allowed flex items-center justify-center gap-2">
+                <button disabled className="w-full bg-red-50 text-red-600 border border-red-100 font-bold py-4 px-6 rounded-xl cursor-not-allowed flex items-center justify-center gap-2">
                     <XCircle className="w-5 h-5" /> Request Rejected
                 </button>
             );
         }
         if (!canRequest) {
             return (
-                <button disabled className="w-full bg-gray-100 text-gray-400 font-bold py-4 px-6 rounded-xl cursor-not-allowed border border-gray-200">
-                    Max 3 Requests Active
+                <button disabled className="w-full bg-gray-50 text-gray-400 font-bold py-4 px-6 rounded-xl cursor-not-allowed border border-gray-100 flex items-center justify-center gap-2">
+                    <AlertCircle className="w-5 h-5" /> Max 3 Requests Active
                 </button>
             );
         }
         return (
             <button
                 onClick={handleRequestClick}
-                className="w-full bg-gradient-to-r from-primary-600 to-primary-500 hover:from-primary-700 hover:to-primary-600 text-white font-bold py-4 px-6 rounded-xl transition-all shadow-xl shadow-primary-500/30 transform hover:-translate-y-0.5"
+                className="w-full bg-gradient-to-r from-primary-600 to-primary-500 hover:from-primary-700 hover:to-primary-600 text-white font-bold py-4 px-6 rounded-xl transition-all shadow-xl shadow-primary-500/20 transform hover:-translate-y-0.5 active:translate-y-0"
             >
                 <Clock className="w-5 h-5 mr-2" /> Request Visit
             </button>
@@ -165,347 +176,297 @@ export const PropertyDetail: React.FC<PropertyDetailProps> = ({
     return (
         <div className="animate-fade-in bg-white min-h-screen relative pb-20">
 
-            {/* Immersive Navigation */}
-            <div className="flex items-center justify-between mb-4 md:mb-6">
-                <button
-                    onClick={onBack}
-                    className="flex items-center gap-2 text-gray-500 hover:text-gray-900 transition-colors px-3 py-2 rounded-lg hover:bg-gray-100"
-                >
-                    <ArrowLeft className="w-5 h-5" />
-                    <span className="hidden sm:inline">Back</span>
-                </button>
-                <div className="flex gap-2 sm:gap-3">
-                    <button
-                        onClick={handleShare}
-                        className="p-2 sm:p-3 text-gray-500 hover:bg-gray-100 rounded-full transition-colors border border-transparent hover:border-gray-200"
-                    >
-                        <Share2 className="w-5 h-5" />
-                    </button>
-                    <button
-                        onClick={toggleFavorite}
-                        className={`p-2 sm:p-3 rounded-full transition-colors border border-transparent ${isFavorite ? 'bg-red-50 text-red-500 hover:border-red-100' : 'text-gray-500 hover:bg-red-50 hover:text-red-500 hover:border-red-100'}`}
-                    >
-                        <Heart className={`w-5 h-5 ${isFavorite ? 'fill-current' : ''}`} />
-                    </button>
+            {/* Top Navigation Bar */}
+            <div className="sticky top-0 z-50 bg-white/80 backdrop-blur-md border-b border-gray-100 supports-[backdrop-filter]:bg-white/60">
+                <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+                    <div className="flex items-center justify-between h-16">
+                        <button
+                            onClick={onBack}
+                            className="p-2 -ml-2 hover:bg-gray-100 rounded-full transition-colors group"
+                            aria-label="Go back"
+                        >
+                            <ArrowLeft className="w-5 h-5 text-gray-600 group-hover:text-gray-900 transition-colors" />
+                        </button>
+
+                        <div className="flex gap-2">
+                            <button
+                                onClick={handleShare}
+                                className="p-2 hover:bg-gray-100 rounded-full transition-colors text-gray-600 hover:text-gray-900"
+                            >
+                                <Share2 className="w-5 h-5" />
+                            </button>
+                            <button
+                                onClick={toggleFavorite}
+                                className={`p-2 rounded-full transition-all ${isFavorite ? 'bg-red-50 text-red-500' : 'hover:bg-gray-100 text-gray-600 hover:text-red-500'}`}
+                            >
+                                <Heart className={`w-5 h-5 ${isFavorite ? 'fill-current' : ''}`} />
+                            </button>
+                        </div>
+                    </div>
                 </div>
             </div>
 
-            <div className="max-w-[1600px] mx-auto">
+            <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
 
-                {/* Hero Gallery Grid - SMART GRID */}
-                <div className="p-4 md:p-6 h-[60vh] min-h-[500px]">
-                    {/* 
-                        Grid Logic:
-                        1 image: 1 full column
-                        2 images: 2 columns
-                        3 images: 1 large + 2 small
-                        4+ images: 1 large + 3 small
-                     */}
-                    <div className={`grid gap-2 sm:gap-4 h-full ${property.images.length === 1 ? 'grid-cols-1' :
-                        property.images.length === 2 ? 'grid-cols-2' :
-                            property.images.length === 3 ? 'grid-cols-1 md:grid-cols-3' :
-                                'grid-cols-1 md:grid-cols-4'
-                        }`}>
-
-                        {/* Media Content Switcher */}
-                        {(mediaMode === 'photos' || (!property.videoUrl && !property.virtualTourUrl && !property.floorPlanUrl)) ? (
-                            <>
-                                {/* Main Image always active */}
-                                <div className={`${property.images.length === 1 ? 'col-span-1' :
-                                    property.images.length === 2 ? 'col-span-1' :
-                                        property.images.length === 3 ? 'md:col-span-2' :
-                                            'md:col-span-2 md:row-span-2'
-                                    } relative group rounded-3xl overflow-hidden cursor-pointer shadow-sm`} onClick={() => setActiveImage(property.images[0])}>
-                                    <img src={property.images[0]} className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105" alt="Main" />
-                                    <div className="absolute inset-0 bg-black/10 group-hover:bg-transparent transition-colors"></div>
-                                    {property.isVerified && (
-                                        <div className="absolute top-6 left-6 bg-white/95 backdrop-blur-md text-emerald-700 px-4 py-2 rounded-full font-bold text-sm flex items-center shadow-lg">
-                                            <BadgeCheck className="w-4 h-4 mr-1.5 fill-emerald-100" /> Verified
-                                        </div>
-                                    )}
-                                </div>
-
-                                {/* Secondary Images - Only render if they exist */}
-                                {property.images.slice(1, 4).map((img, i) => (
-                                    <div key={i} className="hidden md:block relative group rounded-3xl overflow-hidden cursor-pointer" onClick={() => setActiveImage(img)}>
-                                        <img src={img} className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105" alt={`View ${i + 2}`} />
-                                        {i === 2 && property.images.length > 4 && (
-                                            <div className="absolute inset-0 bg-black/50 flex items-center justify-center">
-                                                <span className="text-white font-bold text-lg">+{property.images.length - 4} More</span>
-                                            </div>
-                                        )}
-                                    </div>
-                                ))}
-                            </>
-                        ) : mediaMode === 'video' && property.videoUrl ? (
-                            <div className="col-span-full h-full bg-black rounded-3xl overflow-hidden flex items-center justify-center relative">
-                                <video src={property.videoUrl} controls className="w-full h-full object-contain" />
+                {/* Hero Section: Gallery */}
+                <div className="grid grid-cols-1 md:grid-cols-4 gap-2 h-[400px] md:h-[500px] rounded-3xl overflow-hidden mb-10 shadow-sm border border-gray-100">
+                    {/* Main Large Image */}
+                    <div className="md:col-span-3 relative h-full bg-gray-100 group cursor-pointer" onClick={() => setActiveImage(0)}>
+                        <img
+                            src={property.images[0] || 'https://images.unsplash.com/photo-1600596542815-27838d2072a2?auto=format&fit=crop&w=1200&q=80'}
+                            alt={property.title}
+                            className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
+                        />
+                        <div className="absolute inset-0 bg-gradient-to-t from-black/40 to-transparent opacity-60"></div>
+                        {property.isVerified && (
+                            <div className="absolute top-6 left-6 bg-white/95 backdrop-blur shadow-sm text-emerald-700 px-3 py-1.5 rounded-full font-bold text-xs flex items-center uppercase tracking-wide">
+                                <BadgeCheck className="w-4 h-4 mr-1.5 text-emerald-500 " /> Verified Home
                             </div>
-                        ) : mediaMode === '3d' && property.virtualTourUrl ? (
-                            <div className="col-span-full h-full bg-gray-100 rounded-3xl overflow-hidden relative">
-                                <iframe src={property.virtualTourUrl} className="w-full h-full border-0" title="Virtual Tout" allowFullScreen />
-                            </div>
-                        ) : mediaMode === 'floorplan' && property.floorPlanUrl ? (
-                            <div className="col-span-full h-full bg-white border border-gray-200 rounded-3xl overflow-hidden p-4 flex items-center justify-center relative">
-                                <img src={property.floorPlanUrl} className="w-full h-full object-contain" alt="Floor Plan" />
-                            </div>
-                        ) : null}
+                        )}
                     </div>
-                </div>
 
-                {/* Floating Media Toggles */}
-                <div className="flex justify-center -mt-8 relative z-20 mb-12">
-                    <div className="bg-white p-2 rounded-full shadow-xl border border-gray-100 flex gap-1">
-                        {[
-                            { id: 'photos', icon: Camera, label: 'Photos' },
-                            { id: 'video', icon: Video, label: 'Video', show: !!property.videoUrl },
-                            { id: '3d', icon: Box, label: '3D Tour', show: !!property.virtualTourUrl },
-                            { id: 'floorplan', icon: ImageIcon, label: 'Plans', show: !!property.floorPlanUrl }
-                        ].map(item => item.show !== false && (
-                            <button
-                                key={item.id}
-                                onClick={() => setMediaMode(item.id as MediaMode)}
-                                className={`px-6 py-3 rounded-full flex items-center font-medium transition-all ${mediaMode === item.id
-                                    ? 'bg-gray-900 text-white shadow-lg transform scale-105'
-                                    : 'text-gray-600 hover:bg-gray-100'}`}
-                            >
-                                <item.icon className="w-4 h-4 mr-2" /> {item.label}
-                            </button>
+                    {/* Side Thumbnails */}
+                    <div className="hidden md:flex flex-col gap-2 h-full">
+                        {[1, 2].map((idx) => (
+                            <div key={idx} className="relative flex-1 bg-gray-100 overflow-hidden cursor-pointer group" onClick={() => setActiveImage(idx)}>
+                                <img
+                                    src={property.images[idx] || `https://images.unsplash.com/photo-1600585154340-be6161a56a0c?auto=format&fit=crop&w=400&q=60&ixlib=rb-4.0.3&ixid=M3wxMjA3fDB8MHxzZWFyY2h8OXx8aG91c2V8ZW58MHx8MHx8fDA%3D`}
+                                    className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110"
+                                    alt="Gallery thumbnail"
+                                />
+                                {idx === 2 && property.images.length > 3 && (
+                                    <div className="absolute inset-0 bg-black/50 flex items-center justify-center">
+                                        <span className="text-white font-bold text-lg">+{property.images.length - 3}</span>
+                                    </div>
+                                )}
+                            </div>
                         ))}
                     </div>
                 </div>
 
-                <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 grid grid-cols-1 lg:grid-cols-12 gap-12">
+                <div className="grid grid-cols-1 lg:grid-cols-12 gap-12">
 
-                    {/* Left Column: Details */}
-                    <div className="lg:col-span-8 space-y-10">
+                    {/* LEFT COLUMN: Content */}
+                    <div className="lg:col-span-8 space-y-12">
 
-                        {/* Title & Price Header */}
-                        <div className="flex flex-col md:flex-row justify-between items-start gap-4 border-b border-gray-100 pb-8">
-                            <div>
-                                <h1 className="text-4xl font-serif font-bold text-gray-900 mb-2">{property.title}</h1>
-                                <p className="flex items-center text-gray-500 text-lg">
-                                    <MapPin className="w-5 h-5 mr-2 text-primary-500" />
-                                    {property.address}, {property.city}
-                                </p>
-                                <div className="flex gap-4 mt-6">
-                                    <span className="inline-flex items-center px-3 py-1 rounded-md bg-blue-50 text-blue-700 font-medium text-sm border border-blue-100">
-                                        {property.type}
-                                    </span>
-                                    {property.programsAccepted.length > 0 && (
-                                        <span className="inline-flex items-center px-3 py-1 rounded-md bg-emerald-50 text-emerald-700 font-medium text-sm border border-emerald-100">
-                                            Assistance Accepted
-                                        </span>
-                                    )}
-                                </div>
+                        {/* Title & Address */}
+                        <div>
+                            <div className="flex items-center gap-3 text-primary-600 font-medium text-sm mb-3 uppercase tracking-wider">
+                                <span className="px-3 py-1 bg-primary-50 rounded-full">{property.type}</span>
+                                <span className="flex items-center"><MapPin className="w-4 h-4 mr-1" /> {property.city}</span>
                             </div>
-                            <div className="text-left md:text-right bg-gray-50 p-4 rounded-2xl border border-gray-100">
-                                <p className="text-gray-500 text-sm font-medium mb-1">Monthly Rent</p>
-                                <p className="text-4xl font-bold text-gray-900">{formatPrice(property.price, currency)}</p>
-                                <p className="text-emerald-600 text-sm font-bold flex items-center justify-end mt-1">
-                                    <CheckCircle className="w-3 h-3 mr-1" /> Price Guaranteed
-                                </p>
-                            </div>
+                            <h1 className="text-4xl md:text-5xl font-serif text-gray-900 leading-tight mb-4">
+                                {property.title}
+                            </h1>
+                            <p className="text-xl text-gray-500 font-light max-w-2xl">
+                                {property.address}
+                            </p>
                         </div>
 
-                        {/* Quick Stats Grid */}
-                        <div className="grid grid-cols-4 gap-4">
-                            <div className="bg-gray-50 rounded-2xl p-4 text-center border border-gray-100">
-                                <p className="text-gray-500 text-xs font-bold uppercase mb-1">Bedrooms</p>
-                                <p className="text-2xl font-bold text-gray-900">{property.bedrooms}</p>
+                        {/* Stats Bar */}
+                        <div className="flex flex-wrap gap-8 py-8 border-y border-gray-100">
+                            <div className="flex items-center gap-3">
+                                <div className="p-2.5 bg-gray-50 rounded-xl text-gray-900 border border-gray-100">
+                                    <Home className="w-6 h-6" />
+                                </div>
+                                <div>
+                                    <p className="text-sm text-gray-500 font-medium">Bedrooms</p>
+                                    <p className="text-lg font-bold text-gray-900">{property.bedrooms}</p>
+                                </div>
                             </div>
-                            <div className="bg-gray-50 rounded-2xl p-4 text-center border border-gray-100">
-                                <p className="text-gray-500 text-xs font-bold uppercase mb-1">Bathrooms</p>
-                                <p className="text-2xl font-bold text-gray-900">{property.bathrooms}</p>
+                            <div className="w-px h-12 bg-gray-100 hidden sm:block"></div>
+                            <div className="flex items-center gap-3">
+                                <div className="p-2.5 bg-gray-50 rounded-xl text-gray-900 border border-gray-100">
+                                    <Maximize className="w-6 h-6" />
+                                </div>
+                                <div>
+                                    <p className="text-sm text-gray-500 font-medium">Size</p>
+                                    <p className="text-lg font-bold text-gray-900">{property.sqft} m²</p>
+                                </div>
                             </div>
-                            <div className="bg-gray-50 rounded-2xl p-4 text-center border border-gray-100">
-                                <p className="text-gray-500 text-xs font-bold uppercase mb-1">Size</p>
-                                <p className="text-2xl font-bold text-gray-900">{property.sqft} <span className="text-sm text-gray-400">sqft</span></p>
-                            </div>
-                            <div className="bg-gray-50 rounded-2xl p-4 text-center border border-gray-100">
-                                <p className="text-gray-500 text-xs font-bold uppercase mb-1">Safety</p>
-                                <div className="flex items-center justify-center gap-1">
-                                    <p className="text-2xl font-bold text-gray-900">{property.safetyRating || 4.5}</p>
-                                    <Star className="w-4 h-4 text-yellow-400 fill-yellow-400" />
+                            <div className="w-px h-12 bg-gray-100 hidden sm:block"></div>
+                            <div className="flex items-center gap-3">
+                                <div className="p-2.5 bg-gray-50 rounded-xl text-gray-900 border border-gray-100">
+                                    <ShieldCheck className="w-6 h-6" />
+                                </div>
+                                <div>
+                                    <p className="text-sm text-gray-500 font-medium">Safety Score</p>
+                                    <div className="flex items-center gap-1">
+                                        <p className="text-lg font-bold text-gray-900">{property.safetyRating || 4.5}</p>
+                                        <Star className="w-4 h-4 text-emerald-500 fill-emerald-500" />
+                                    </div>
                                 </div>
                             </div>
                         </div>
 
                         {/* Description */}
-                        <div>
-                            <h2 className="text-2xl font-bold text-gray-900 mb-4">About this home</h2>
-                            <div className="prose prose-lg text-gray-600 leading-relaxed whitespace-pre-line">
+                        <div className="prose prose-lg text-gray-600 max-w-none">
+                            <h3 className="text-2xl font-bold text-gray-900 font-sans mb-4">About this home</h3>
+                            <p className="whitespace-pre-line leading-relaxed">
                                 {property.description}
-                            </div>
+                            </p>
                         </div>
 
-                        {/* Photo Tour */}
-                        {/* Photo Tour */}
-                        {property.images.length > 0 && (() => {
-                            // Group photos by caption/folder
-                            const groupsMap = new Map<string, string[]>();
-                            const unassigned: string[] = [];
-
-                            property.images.forEach(img => {
-                                const caption = property.imageCaptions?.[img];
-                                if (caption) {
-                                    if (!groupsMap.has(caption)) groupsMap.set(caption, []);
-                                    groupsMap.get(caption)?.push(img);
-                                } else {
-                                    unassigned.push(img);
-                                }
-                            });
-
-                            return (
-                                <div className="space-y-8">
-                                    <h2 className="text-2xl font-bold text-gray-900">Photo tour</h2>
-
-                                    {Array.from(groupsMap.entries()).map(([name, images]) => (
-                                        <div key={name}>
-                                            <h3 className="text-lg font-bold text-gray-700 mb-3 flex items-center gap-2">
-                                                <div className="w-1 h-5 bg-primary-600 rounded-full"></div>
-                                                {name}
-                                            </h3>
-                                            <div className="flex gap-4 overflow-x-auto pb-6 snap-x snap-mandatory hide-scrollbar">
-                                                {images.map((img, i) => (
-                                                    <div key={i} className="min-w-[280px] w-[280px] md:min-w-[320px] md:w-[320px] snap-center shrink-0">
-                                                        <div className="aspect-[4/3] rounded-2xl overflow-hidden bg-gray-100 mb-2 shadow-sm border border-gray-100 relative group">
-                                                            <img src={img} className="w-full h-full object-cover hover:scale-105 transition-transform duration-500" alt={`${name} ${i + 1}`} />
-                                                            <div className="absolute inset-0 bg-black/0 group-hover:bg-black/10 transition-colors pointer-events-none" />
-                                                        </div>
-                                                    </div>
-                                                ))}
-                                            </div>
-                                        </div>
-                                    ))}
-
-                                    {unassigned.length > 0 && (
-                                        <div>
-                                            <h3 className="text-lg font-bold text-gray-700 mb-3 flex items-center gap-2">
-                                                <div className="w-1 h-5 bg-gray-300 rounded-full"></div>
-                                                General
-                                            </h3>
-                                            <div className="flex gap-4 overflow-x-auto pb-6 snap-x snap-mandatory hide-scrollbar">
-                                                {unassigned.map((img, i) => (
-                                                    <div key={i} className="min-w-[280px] w-[280px] md:min-w-[320px] md:w-[320px] snap-center shrink-0">
-                                                        <div className="aspect-[4/3] rounded-2xl overflow-hidden bg-gray-100 mb-2 shadow-sm border border-gray-100">
-                                                            <img src={img} className="w-full h-full object-cover hover:scale-105 transition-transform duration-500" alt={`General ${i + 1}`} />
-                                                        </div>
-                                                    </div>
-                                                ))}
-                                            </div>
-                                        </div>
-                                    )}
-                                </div>
-                            );
-                        })()}
-
-                        {/* Highlights / Amenities */}
-                        <div className="bg-gradient-to-br from-gray-900 to-gray-800 rounded-3xl p-8 text-white shadow-2xl relative overflow-hidden">
-                            <div className="absolute top-0 right-0 w-64 h-64 bg-white/5 rounded-full blur-3xl -mr-16 -mt-16"></div>
-                            <h2 className="text-2xl font-bold mb-8 relative z-10">Premium Amenities</h2>
-                            <div className="grid grid-cols-2 md:grid-cols-3 gap-y-6 gap-x-8 relative z-10">
+                        {/* Amenities */}
+                        <div>
+                            <h3 className="text-2xl font-bold text-gray-900 mb-6">What this place offers</h3>
+                            <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
                                 {property.amenities.map((amenity, idx) => (
-                                    <div key={idx} className="flex items-center gap-3">
-                                        <div className="w-8 h-8 rounded-full bg-white/20 flex items-center justify-center">
-                                            <Check className="w-4 h-4 text-white" />
+                                    <div key={idx} className="flex items-center gap-3 p-4 rounded-2xl bg-gray-50 border border-gray-100/50 hover:border-gray-200 transition-colors">
+                                        <div className="w-8 h-8 rounded-full bg-white shadow-sm flex items-center justify-center text-primary-600">
+                                            <CheckCircle className="w-4 h-4" />
                                         </div>
-                                        <span className="font-medium text-gray-100">{amenity}</span>
+                                        <span className="font-medium text-gray-700">{amenity}</span>
                                     </div>
                                 ))}
                             </div>
                         </div>
 
-                        {/* Map / Location Placeholder */}
-                        {/* Map / Location Placeholder */}
-                        <a
-                            href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${property.address}, ${property.city}`)}`}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="block rounded-3xl border border-gray-200 overflow-hidden h-64 bg-gray-100 flex items-center justify-center relative hover:opacity-95 transition-opacity cursor-pointer group"
-                        >
-                            <div className="text-center z-10 bg-white/90 backdrop-blur px-6 py-4 rounded-2xl shadow-sm group-hover:scale-105 transition-transform">
-                                <MapPin className="w-8 h-8 text-primary-600 mx-auto mb-2" />
-                                <p className="text-gray-900 font-bold text-sm">View on Google Maps</p>
-                                <p className="text-gray-500 text-xs mt-1">{property.city}</p>
+                        {/* Rental Policies (NEW SECTION) */}
+                        <div className="bg-white border border-gray-200 rounded-3xl p-8 shadow-sm">
+                            <h3 className="text-xl font-bold text-gray-900 mb-6 flex items-center gap-2">
+                                <FileText className="w-5 h-5 text-gray-500" /> Rental Policy
+                            </h3>
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-y-6 gap-x-12">
+                                <div>
+                                    <p className="text-sm text-gray-500 mb-1">Minimum Lease</p>
+                                    <p className="font-medium text-gray-900">12 Months</p>
+                                </div>
+                                <div>
+                                    <p className="text-sm text-gray-500 mb-1">Deposit Required</p>
+                                    <p className="font-medium text-gray-900">{property.depositMonths ? `${property.depositMonths} Months Rent` : 'Standard Deposit'}</p>
+                                </div>
+                                <div>
+                                    <p className="text-sm text-gray-500 mb-1">Available From</p>
+                                    <p className="font-medium text-gray-900">{property.availabilityDate ? new Date(property.availabilityDate).toLocaleDateString() : 'Immediately'}</p>
+                                </div>
+                                <div>
+                                    <p className="text-sm text-gray-500 mb-1">Pets</p>
+                                    <p className="font-medium text-gray-900">Cats allowed, Dogs conditional</p>
+                                </div>
                             </div>
-                            <img src="https://picsum.photos/seed/map/1200/400?blur=5" className="absolute inset-0 w-full h-full object-cover opacity-50" alt="Map BG" />
-                        </a>
+                        </div>
+
+                        {/* Location Placeholder */}
+                        <div className="rounded-3xl overflow-hidden shadow-sm border border-gray-200 relative group h-80">
+                            <img
+                                src="https://images.mapbox.com/api/mv/v1/page/static-maps-hero/1200x630.jpg"
+                                className="w-full h-full object-cover grayscale opacity-30 group-hover:grayscale-0 group-hover:opacity-50 transition-all duration-700"
+                                alt="Map Location"
+                            />
+                            <div className="absolute inset-0 flex items-center justify-center">
+                                <div className="text-center p-8 bg-white/90 backdrop-blur-xl rounded-3xl shadow-xl transform group-hover:scale-105 transition-transform">
+                                    <div className="w-12 h-12 bg-primary-100 text-primary-600 rounded-full flex items-center justify-center mx-auto mb-4">
+                                        <MapPin className="w-6 h-6" />
+                                    </div>
+                                    <h4 className="font-bold text-gray-900 text-lg mb-1">{property.city}</h4>
+                                    <p className="text-gray-500 text-sm mb-4">Exact location provided after booking visit</p>
+                                    <a
+                                        href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${property.address}, ${property.city}`)}`}
+                                        target="_blank"
+                                        rel="noreferrer"
+                                        className="inline-flex items-center text-primary-600 font-bold hover:text-primary-700"
+                                    >
+                                        Open in Google Maps <ChevronRight className="w-4 h-4 ml-1" />
+                                    </a>
+                                </div>
+                            </div>
+                        </div>
 
                     </div>
 
-                    {/* Right Column: Sticky Action Card */}
+                    {/* RIGHT COLUMN: Sticky Action Card */}
                     <div className="lg:col-span-4">
-                        <div className="sticky top-28 space-y-6">
+                        <div className="sticky top-24 space-y-6">
 
-                            {/* Booking Card */}
-                            <div className="bg-white rounded-3xl shadow-xl shadow-gray-200/50 border border-gray-100 p-6 md:p-8">
-                                <div className="flex items-center justify-between mb-8">
-                                    <div className="flex items-center gap-4">
-                                        <img src={property.ownerImage || 'https://via.placeholder.com/150'} alt="Owner" className="w-14 h-14 rounded-full border-2 border-white shadow-md object-cover" />
-                                        <div>
-                                            <p className="text-sm text-gray-500">Listed by</p>
-                                            <p className="font-bold text-gray-900">{property.ownerName}</p>
-                                        </div>
+                            {/* Main Action Card */}
+                            <div className="bg-white rounded-3xl p-6 md:p-8 shadow-[0_8px_30px_rgb(0,0,0,0.08)] border border-gray-100">
+
+                                <div className="mb-6">
+                                    <p className="text-gray-500 text-sm font-medium mb-1">Monthly Rent</p>
+                                    <div className="flex items-baseline gap-1">
+                                        <h2 className="text-4xl font-bold text-gray-900 tracking-tight">
+                                            {formatPrice(property.price, currency)}
+                                        </h2>
                                     </div>
-                                    <button className="p-3 hover:bg-gray-100 rounded-full transition-colors" title="View Profile">
-                                        <ChevronRight className="w-5 h-5 text-gray-400" />
-                                    </button>
+                                    <div className="mt-2 inline-flex items-center px-2 py-1 bg-emerald-50 text-emerald-700 text-xs font-bold rounded-lg">
+                                        <Sparkles className="w-3 h-3 mr-1" /> Best Price Guaranteed
+                                    </div>
                                 </div>
 
-                                <div className="mb-8">
+                                {/* Financial Breakdown */}
+                                <div className="space-y-3 mb-8 bg-gray-50 p-4 rounded-2xl border border-gray-100">
+                                    <h4 className="text-xs font-bold text-gray-400 uppercase tracking-wider mb-2">Move-in Costs</h4>
+
+                                    <div className="flex justify-between text-sm text-gray-600">
+                                        <span>First Month Rent</span>
+                                        <span className="font-medium text-gray-900">{formatPrice(property.price, currency)}</span>
+                                    </div>
+                                    <div className="flex justify-between text-sm text-gray-600">
+                                        <span>Deposit ({property.depositMonths || 0} mo)</span>
+                                        <span className="font-medium text-gray-900">{formatPrice(depositAmount, currency)}</span>
+                                    </div>
+                                    {(property.advanceMonths || 0) > 0 && (
+                                        <div className="flex justify-between text-sm text-gray-600">
+                                            <span>Advance ({property.advanceMonths} mo)</span>
+                                            <span className="font-medium text-gray-900">{formatPrice(advanceAmount, currency)}</span>
+                                        </div>
+                                    )}
+                                    <div className="flex justify-between text-sm text-gray-600">
+                                        <span>Agency Fee {property.agencyFeePercentage ? `(${property.agencyFeePercentage}%)` : '(Direct)'}</span>
+                                        <span className="font-medium text-gray-900">{property.agencyFeePercentage ? formatPrice(agencyFeeAmount, currency) : 'Free'}</span>
+                                    </div>
+
+                                    <div className="h-px bg-gray-200 my-2"></div>
+
+                                    <div className="flex justify-between items-center">
+                                        <span className="font-bold text-gray-900">Total Required</span>
+                                        <span className="font-bold text-xl text-primary-600">{formatPrice(totalMoveIn, currency)}</span>
+                                    </div>
+                                </div>
+
+                                {/* Action Buttons */}
+                                <div className="space-y-3">
                                     {renderActionButton()}
 
-                                    {/* NEW: Explicit Chat Button for Desktop */}
                                     {!isLandlord && (
-                                        <button
-                                            onClick={() => onContactLandlord && onContactLandlord(property.ownerId, property.ownerName)}
-                                            className="w-full mt-3 py-4 bg-white border-2 border-primary-100 text-primary-700 font-bold rounded-xl flex items-center justify-center gap-2 hover:bg-primary-50 hover:border-primary-200 transition-all shadow-sm"
+                                        <a
+                                            href={`https://wa.me/${property.ownerPhone?.replace(/\D/g, '') || '221770000000'}?text=${encodeURIComponent(`Hello ${property.ownerName}, I saw your property "${property.title}" on NextPad Africa. Is it still available?`)}`}
+                                            target="_blank"
+                                            rel="noopener noreferrer"
+                                            className="w-full py-4 bg-[#25D366] hover:bg-[#20bd5a] text-white font-bold rounded-xl flex items-center justify-center gap-2 transition-colors shadow-lg shadow-green-500/20"
                                         >
-                                            <MessageCircle className="w-5 h-5" /> Message Landlord
-                                        </button>
-                                    )}
-
-                                    {!isLandlord && !canRequest && !requestStatus && (
-                                        <p className="text-xs text-red-500 text-center mt-3 bg-red-50 py-2 rounded-lg">
-                                            You have reached the limit of 3 active requests.
-                                        </p>
+                                            <MessageCircle className="w-5 h-5 fill-current" /> Chat on WhatsApp
+                                        </a>
                                     )}
                                 </div>
 
-                                <div className="space-y-4 pt-6 border-t border-gray-100">
-                                    <div className="flex items-center justify-between text-sm">
-                                        <span className="text-gray-500 flex items-center"><Calendar className="w-4 h-4 mr-2" /> Availability</span>
-                                        <span className="font-medium text-gray-900">{property.availabilityDate ? new Date(property.availabilityDate).toLocaleDateString() : 'Available Now'}</span>
+                                {/* Owner Profile (Mini) */}
+                                <div className="mt-8 pt-6 border-t border-gray-100 flex items-center gap-4">
+                                    <div className="relative">
+                                        <img
+                                            src={property.ownerImage || 'https://i.pravatar.cc/150?u=owner'}
+                                            alt={property.ownerName}
+                                            className="w-12 h-12 rounded-full object-cover ring-2 ring-white shadow-md"
+                                        />
+                                        <div className="absolute bottom-0 right-0 w-3 h-3 bg-green-500 border-2 border-white rounded-full"></div>
                                     </div>
-                                    <div className="flex items-center justify-between text-sm">
-                                        <span className="text-gray-500 flex items-center"><ShieldCheck className="w-4 h-4 mr-2" /> Verification</span>
-                                        <span className={`font-medium ${property.isVerified ? 'text-emerald-600' : 'text-gray-400'}`}>{property.isVerified ? 'Verified Listing' : 'Unverified'}</span>
+                                    <div className="flex-1">
+                                        <p className="text-xs text-gray-500 font-medium uppercase tracking-wide">Listed by</p>
+                                        <p className="font-bold text-gray-900">{property.ownerName}</p>
                                     </div>
-                                    <div className="flex items-center justify-between text-sm">
-                                        <span className="text-gray-500 flex items-center"><Sun className="w-4 h-4 mr-2" /> Natural Light</span>
-                                        <span className="font-medium text-gray-900">Excellent</span>
-                                    </div>
+                                    <button className="px-3 py-1.5 text-xs font-bold text-gray-900 bg-gray-100 hover:bg-gray-200 rounded-lg transition-colors">
+                                        Profile
+                                    </button>
                                 </div>
                             </div>
-
-                            {/* Help Card */}
-                            <div className="bg-blue-50 rounded-3xl p-6 border border-blue-100">
-                                <h3 className="font-bold text-blue-900 mb-2">Need Help?</h3>
-                                <p className="text-sm text-blue-700 mb-4">Our AI assistant can help you check if you qualify for this property.</p>
-                                <button
-                                    onClick={handleAskAI}
-                                    className="w-full py-3 bg-white text-blue-600 font-bold rounded-xl shadow-sm hover:shadow-md transition-all text-sm flex items-center justify-center gap-2"
-                                >
-                                    <Sparkles className="w-4 h-4" /> Ask NextPad AI
-                                </button>
-                            </div>
-
                         </div>
                     </div>
-                </div>
-            </div>
 
+                </div>
+            </main>
+
+            {/* Application Modal */}
             {isApplicationModalOpen && (
                 <ApplicationModal
                     property={property}
@@ -515,42 +476,26 @@ export const PropertyDetail: React.FC<PropertyDetailProps> = ({
                 />
             )}
 
-            {/* Mobile Sticky Action Bar */}
-            <div className="md:hidden fixed bottom-16 inset-x-0 p-4 bg-white/95 backdrop-blur-md border-t border-gray-200 z-40 flex items-center justify-between gap-3 safe-area-bottom">
-                {!isLandlord && (
-                    <button
-                        onClick={() => onContactLandlord && onContactLandlord(property.ownerId, property.ownerName)}
-                        className="p-3 bg-gray-100 text-primary-700 rounded-xl hover:bg-gray-200 transition-colors"
-                        title="Chat"
-                    >
-                        <MessageCircle className="w-6 h-6" />
-                    </button>
-                )}
-
-                {isLandlord ? (
-                    <button
-                        disabled
-                        className="flex-1 px-6 py-3 bg-gray-100 text-gray-400 rounded-xl font-bold"
-                    >
-                        Your Property
-                    </button>
-                ) : (
+            {/* Mobile Bottom Action Bar (Sticky) */}
+            <div className="md:hidden fixed bottom-0 left-0 right-0 p-4 bg-white border-t border-gray-200 z-50 flex items-center gap-4 safe-area-bottom shadow-[0_-4px_20px_rgba(0,0,0,0.05)]">
+                <div className="flex-1">
+                    <p className="text-xs text-gray-500 font-medium">Monthly Rent</p>
+                    <p className="text-xl font-bold text-gray-900">{formatPrice(property.price, currency)}</p>
+                </div>
+                {!isLandlord ? (
                     <button
                         onClick={handleRequestClick}
-                        className={`flex-1 px-6 py-3 rounded-xl font-bold shadow-lg transition-all ${canRequest
-                            ? 'bg-gradient-to-r from-primary-600 to-primary-700 text-white shadow-primary-500/30 active:scale-95'
-                            : 'bg-gray-200 text-gray-400 cursor-not-allowed'
-                            }`}
                         disabled={!canRequest}
+                        className={`px-6 py-3 rounded-xl font-bold text-white shadow-lg ${canRequest
+                                ? 'bg-primary-600 hover:bg-primary-700 shadow-primary-500/30'
+                                : 'bg-gray-300 cursor-not-allowed'
+                            }`}
                     >
-                        {user.role === 'LANDLORD'
-                            ? "Landlord View"
-                            : !user.hasPaidAccess
-                                ? "Unlock to Request"
-                                : hasPendingRequest
-                                    ? "Request Pending"
-                                    : "Request Visit"
-                        }
+                        {hasPendingRequest ? 'Pending...' : 'Request Visit'}
+                    </button>
+                ) : (
+                    <button className="px-6 py-3 bg-gray-900 text-white rounded-xl font-bold">
+                        View Analytics
                     </button>
                 )}
             </div>

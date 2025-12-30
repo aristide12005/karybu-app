@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { supabase } from '../lib/supabaseClient';
 import { motion } from 'framer-motion';
-import { Quote, Play, ArrowLeft } from 'lucide-react';
+import { Quote, Play, ArrowLeft, Star, TrendingUp } from 'lucide-react';
+import GlassCard from './ui/GlassCard';
 
 interface HappyClient {
     id: string;
@@ -15,109 +16,153 @@ interface HappyClient {
 
 export const HappyClientsPage: React.FC<{ onBack: () => void }> = ({ onBack }) => {
     const [clients, setClients] = useState<HappyClient[]>([]);
+    const [loading, setLoading] = useState(true);
 
     useEffect(() => {
         const fetchClients = async () => {
             const { data } = await supabase.from('happy_clients').select('*').order('created_at', { ascending: false });
             if (data) setClients(data as HappyClient[]);
+            setLoading(false);
         };
         fetchClients();
     }, []);
 
     return (
-        <div className="min-h-screen bg-[#f8f5f2] font-serif text-gray-900">
-            {/* Header / Brand */}
-            <header className="border-b-4 border-black py-8 px-4 md:px-12 sticky top-0 bg-[#f8f5f2] z-50">
-                <div className="max-w-7xl mx-auto flex justify-between items-center">
-                    <button onClick={onBack} className="flex items-center gap-2 font-sans text-sm font-bold uppercase tracking-widest hover:underline">
-                        <ArrowLeft className="w-4 h-4" /> Back to Home
+        <div className="min-h-screen bg-secondary-50 font-sans text-secondary-900 pb-20">
+            {/* Hero Section */}
+            <div className="relative bg-gradient-to-br from-primary-900 via-primary-800 to-black text-white px-4 py-20 md:py-32 overflow-hidden">
+                {/* Abstract Background Shapes */}
+                <div className="absolute top-0 right-0 w-96 h-96 bg-primary-500/20 rounded-full blur-3xl -translate-y-1/2 translate-x-1/2"></div>
+                <div className="absolute bottom-0 left-0 w-64 h-64 bg-accent-500/20 rounded-full blur-3xl translate-y-1/2 -translate-x-1/2"></div>
+
+                <div className="max-w-7xl mx-auto relative z-10">
+                    <button
+                        onClick={onBack}
+                        className="flex items-center gap-2 text-primary-200 hover:text-white transition-colors mb-8 group"
+                    >
+                        <div className="p-1.5 rounded-full bg-white/10 group-hover:bg-white/20 transition-all">
+                            <ArrowLeft className="w-4 h-4" />
+                        </div>
+                        <span className="font-semibold text-sm tracking-wide">Back to Home</span>
                     </button>
-                    <div className="text-center">
-                        <h1 className="text-4xl md:text-6xl font-black uppercase tracking-tighter border-b-2 border-black inline-block px-4 pb-1">
-                            The NextPad Times
+
+                    <motion.div
+                        initial={{ opacity: 0, y: 30 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        className="max-w-3xl"
+                    >
+                        <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-primary-500/30 border border-primary-400/30 backdrop-blur-md text-primary-100 text-xs font-bold uppercase tracking-wider mb-6">
+                            <Star className="w-3.5 h-3.5 fill-current" />
+                            Success Stories
+                        </div>
+                        <h1 className="text-5xl md:text-7xl font-serif font-bold leading-tight mb-6 bg-clip-text text-transparent bg-gradient-to-r from-white via-primary-100 to-primary-200">
+                            Real Stories.<br />Real Happiness.
                         </h1>
-                        <p className="mt-2 text-sm md:text-base font-sans font-bold uppercase tracking-widest text-gray-500">
-                            Celebrating Success Stories & Happy Homes
+                        <p className="text-lg md:text-xl text-primary-200 max-w-2xl leading-relaxed">
+                            Discover how NextPad is transforming lives across Africa, one key at a time. From first-time renters to property moguls, hear their journeys.
                         </p>
-                    </div>
-                    <div className="hidden md:block w-24"></div> {/* Spacer */}
+                    </motion.div>
                 </div>
-            </header>
+            </div>
 
             {/* Main Content Grid */}
-            <main className="max-w-7xl mx-auto p-4 md:p-12">
-                <div className="grid grid-cols-1 md:grid-cols-12 gap-8">
-                    {/* Featured / Top Story (First Item) */}
-                    {clients.length > 0 && (
-                        <div className="col-span-1 border-b-2 border-gray-300 pb-8 md:col-span-8 md:border-b-0 md:border-r-2 md:pr-8">
-                            <article className="space-y-4">
-                                <div className="flex items-center gap-2 text-xs font-sans font-bold uppercase tracking-widest text-red-600 mb-2">
-                                    <span className="w-2 h-2 bg-red-600 rounded-full animate-pulse"></span>
-                                    Breaking News
-                                </div>
-                                <h2 className="text-3xl md:text-5xl font-black leading-tight">
-                                    {clients[0].title}
-                                </h2>
-                                <div className="w-full aspect-video bg-black my-6">
-                                    {clients[0].type === 'youtube' ? (
-                                        <iframe
-                                            src={clients[0].media_url}
-                                            className="w-full h-full"
-                                            title="Featured Video"
-                                            frameBorder="0"
-                                            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                                            allowFullScreen
-                                        />
-                                    ) : clients[0].type === 'video' ? (
-                                        <video src={clients[0].media_url} controls className="w-full h-full object-cover" />
-                                    ) : (
-                                        <img src={clients[0].media_url} className="w-full h-full object-cover grayscale hover:grayscale-0 transition-all duration-700" />
-                                    )}
-                                </div>
-                                <div className="prose prose-lg max-w-none font-serif">
-                                    <p className="first-letter:text-5xl first-letter:font-black first-letter:mr-3 first-letter:float-left">
-                                        {clients[0].content}
-                                    </p>
-                                </div>
-                            </article>
-                        </div>
-                    )}
+            <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 -mt-20 relative z-20">
+                {loading ? (
+                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+                        {[1, 2, 3].map(i => <div key={i} className="h-96 bg-gray-200 rounded-2xl animate-pulse"></div>)}
+                    </div>
+                ) : (
+                    <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
 
-                    {/* Sidebar Stories */}
-                    <div className="col-span-1 md:col-span-4 space-y-8">
-                        {clients.slice(1).map(client => (
-                            <article key={client.id} className="border-b border-gray-300 pb-6 last:border-0">
-                                <h3 className="text-xl font-bold leading-tight mb-3 hover:underline cursor-pointer">
-                                    {client.title}
-                                </h3>
-                                <div className="w-full aspect-[4/3] bg-gray-100 mb-3 overflow-hidden">
-                                    {client.type === 'youtube' ? (
-                                        <img src={`https://img.youtube.com/vi/${client.media_url.split('/embed/')[1]?.split('?')[0]}/0.jpg`} className="w-full h-full object-cover grayscale hover:grayscale-0 transition-all" />
-                                    ) : client.type === 'video' ? (
-                                        <div className="w-full h-full bg-black flex items-center justify-center text-white">
-                                            <Play className="w-12 h-12" />
+                        {/* Featured Story (Span 8) */}
+                        {clients.length > 0 && (
+                            <div className="lg:col-span-8">
+                                <GlassCard className="h-full overflow-hidden hover:shadow-2xl transition-all duration-500 group" intensity="high">
+                                    <div className="relative aspect-video w-full overflow-hidden">
+                                        {clients[0].type === 'youtube' ? (
+                                            <iframe
+                                                src={clients[0].media_url}
+                                                className="w-full h-full"
+                                                title="Featured Video"
+                                                frameBorder="0"
+                                                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                                                allowFullScreen
+                                            />
+                                        ) : clients[0].type === 'video' ? (
+                                            <video src={clients[0].media_url} controls className="w-full h-full object-cover" />
+                                        ) : (
+                                            <img src={clients[0].media_url} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700" alt={clients[0].title} />
+                                        )}
+                                        <div className="absolute top-4 left-4">
+                                            <div className="bg-accent-600 text-white text-xs font-bold px-3 py-1.5 rounded-full flex items-center gap-1.5 shadow-lg animate-pulse">
+                                                <TrendingUp className="w-3.5 h-3.5" />
+                                                FEATURED STORY
+                                            </div>
                                         </div>
-                                    ) : (
-                                        <img src={client.media_url} className="w-full h-full object-cover grayscale hover:grayscale-0 transition-all" />
-                                    )}
-                                </div>
-                                <p className="text-sm text-gray-600 line-clamp-3 leading-relaxed">
-                                    {client.content}
-                                </p>
-                            </article>
-                        ))}
-                        {clients.length === 0 && (
-                            <div className="text-center py-12 italic text-gray-500">
-                                Retrieving latest stories from the wire...
+                                    </div>
+                                    <div className="p-8">
+                                        <h2 className="text-3xl font-serif font-bold text-secondary-900 mb-4 group-hover:text-primary-600 transition-colors">
+                                            {clients[0].title}
+                                        </h2>
+                                        <p className="text-gray-600 text-lg leading-relaxed">
+                                            {clients[0].content}
+                                        </p>
+                                    </div>
+                                </GlassCard>
                             </div>
                         )}
-                    </div>
-                </div>
-            </main>
 
-            <footer className="border-t-4 border-black bg-[#f8f5f2] py-8 text-center font-sans text-xs font-bold uppercase tracking-widest text-gray-500">
-                &copy; {new Date().getFullYear()} NextPad Africa • Editorial Section
-            </footer>
+                        {/* Recent Stories Sidebar (Span 4) */}
+                        <div className="lg:col-span-4 space-y-6">
+                            <h3 className="text-xl font-bold text-secondary-900 flex items-center gap-2 pl-2">
+                                <Quote className="w-5 h-5 text-primary-500" />
+                                Recent Testimonials
+                            </h3>
+                            {clients.slice(1).map((client, idx) => (
+                                <motion.div
+                                    key={client.id}
+                                    initial={{ opacity: 0, x: 20 }}
+                                    animate={{ opacity: 1, x: 0 }}
+                                    transition={{ delay: idx * 0.1 }}
+                                >
+                                    <GlassCard className="p-4 hover:bg-white/80 transition-colors cursor-pointer group" intensity="medium">
+                                        <div className="flex gap-4">
+                                            <div className="w-24 h-24 flex-shrink-0 rounded-xl overflow-hidden bg-gray-100 relative">
+                                                {client.type === 'youtube' ? (
+                                                    <img src={`https://img.youtube.com/vi/${client.media_url.split('/embed/')[1]?.split('?')[0]}/0.jpg`} className="w-full h-full object-cover" alt={client.title} />
+                                                ) : client.type === 'video' ? (
+                                                    <div className="w-full h-full bg-primary-900 flex items-center justify-center text-white">
+                                                        <Play className="w-8 h-8 opacity-80" />
+                                                    </div>
+                                                ) : (
+                                                    <img src={client.media_url} className="w-full h-full object-cover" alt={client.title} />
+                                                )}
+                                            </div>
+                                            <div className="flex-1 min-w-0">
+                                                <h4 className="font-bold text-secondary-900 line-clamp-2 md:line-clamp-1 mb-2 group-hover:text-primary-600 transition-colors">
+                                                    {client.title}
+                                                </h4>
+                                                <p className="text-sm text-gray-500 line-clamp-2 mb-3">
+                                                    {client.content}
+                                                </p>
+                                                <div className="flex items-center gap-1 text-xs font-semibold text-primary-500">
+                                                    <span>Watch Story</span>
+                                                    <Play className="w-3 h-3 fill-current" />
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </GlassCard>
+                                </motion.div>
+                            ))}
+                            {clients.length <= 1 && (
+                                <div className="p-8 text-center text-secondary-500 bg-white/50 rounded-2xl border border-dashed border-secondary-300">
+                                    More inspiring stories coming soon!
+                                </div>
+                            )}
+                        </div>
+                    </div>
+                )}
+            </main>
         </div>
     );
 };
